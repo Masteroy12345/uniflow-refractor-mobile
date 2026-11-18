@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "997077535789",
+    "project_id": "uniflow-d79e0",
+    "storage_bucket": "uniflow-d79e0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:997077535789:android:26b3eaa077e47d9c373ca4",
+        "android_client_info": {
+          "package_name": "com.uniflow.kernelforge"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPc5EMoqSZfZMepadz4xK9FVTeWU1-phE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

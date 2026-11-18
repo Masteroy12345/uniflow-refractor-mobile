@@ -1,0 +1,19 @@
+.dart_tool/
+.packages
+.pub/
+build/
+.idea/
+.vscode/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# Environnement local (généré en CI)
+.env
+!.env.example
+coverage/
+
+# Caches générés par les outils locaux
+__pycache__/
+*.py[cod]

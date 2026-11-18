@@ -1,0 +1,246 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(profilePath(request.auth.uid));
+    }
+
+    function profile() {
+      return get(profilePath(request.auth.uid)).data;
+    }
+
+    function isPlatformAdmin() {
+      return signedIn() && request.auth.token.get('superadmin', false) == true;
+    }
+
+    function activeCampusMember() {
+      return hasProfile() && profile().status == 'active';
+    }
+
+    function sameCampus(data) {
+      return isPlatformAdmin()
+        || (activeCampusMember() && data.universityId == profile().universityId);
+    }
+
+    function hasRole(role) {
+      return activeCampusMember() && profile().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin') || isPlatformAdmin();
+    }
+
+    function isCampusStaff() {
+      return hasRole('teacher') || hasRole('delegate') || isAdmin();
+    }
+
+    function self(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow create: if self(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'student'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'firstName', 'lastName', 'phone',
+          'universityId', 'facultyId', 'programId', 'level', 'studentNumber',
+          'role', 'status', 'photoUrl', 'createdAt', 'updatedAt'
+        ]);
+      allow read: if self(uid)
+        || (hasRole('admin') && resource.data.universityId == profile().universityId)
+        || isPlatformAdmin();
+      allow update: if self(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'firstName', 'lastName', 'phone', 'photoUrl', 'updatedAt'
+          ])
+        || (isAdmin()
+          && (isPlatformAdmin() || resource.data.universityId == profile().universityId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'firstName', 'lastName', 'phone', 'photoUrl',
+            'facultyId', 'programId', 'level', 'studentNumber', 'role',
+            'status', 'updatedAt'
+          ]));
+      allow delete: if isPlatformAdmin();
+    }
+
+    match /universities/{universityId} {
+      allow read: if signedIn();
+      allow write: if isPlatformAdmin();
+
+      match /faculties/{facultyId} {
+        allow read: if signedIn();
+        allow write: if isPlatformAdmin();
+      }
+
+      match /programs/{programId} {
+        allow read: if signedIn();
+        allow write: if isPlatformAdmin();
+      }
+
+      match /levels/{levelId} {
+        allow read: if signedIn();
+        allow write: if isPlatformAdmin();
+      }
+    }
+
+    match /academic_courses/{courseId} {
+      allow read: if sameCampus(resource.data)
+        && (resource.data.isPublished == true || isCampusStaff());
+      allow create: if sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow delete: if sameCampus(resource.data)
+        && (hasRole('teacher') || isAdmin());
+    }
+
+    match /academic_schedules/{scheduleId} {
+      allow read: if sameCampus(resource.data)
+        && (resource.data.isPublished == true || isCampusStaff());
+      allow create: if sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow delete: if sameCampus(resource.data)
+        && (hasRole('teacher') || isAdmin());
+    }
+
+    match /academic_enrollments/{enrollmentId} {
+      allow read: if (activeCampusMember()
+          && resource.data.studentUid == request.auth.uid)
+        || (isCampusStaff() && sameCampus(resource.data));
+      allow create: if activeCampusMember()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.universityId == profile().universityId
+        && request.resource.data.status == 'pending';
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data) && isAdmin();
+      allow delete: if sameCampus(resource.data) && isAdmin();
+    }
+
+    match /academic_assignments/{assignmentId} {
+      allow read: if sameCampus(resource.data)
+        && (resource.data.isPublished == true || isCampusStaff());
+      allow create: if sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow delete: if sameCampus(resource.data)
+        && (hasRole('teacher') || isAdmin());
+    }
+
+    match /academic_submissions/{submissionId} {
+      allow read: if (activeCampusMember()
+          && resource.data.studentUid == request.auth.uid)
+        || (isCampusStaff() && sameCampus(resource.data));
+      allow create: if activeCampusMember()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.universityId == profile().universityId;
+      allow update: if (activeCampusMember()
+          && resource.data.studentUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fileUrl', 'text', 'submittedAt', 'updatedAt'
+          ]))
+        || (isCampusStaff() && sameCampus(resource.data)
+          && sameCampus(request.resource.data));
+      allow delete: if isAdmin() && sameCampus(resource.data);
+    }
+
+    match /academic_grades/{gradeId} {
+      allow read: if (activeCampusMember()
+          && resource.data.studentUid == request.auth.uid)
+        || (isCampusStaff() && sameCampus(resource.data));
+      allow create: if sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow delete: if sameCampus(resource.data)
+        && (hasRole('teacher') || isAdmin());
+    }
+
+    match /attendance_sessions/{sessionId} {
+      allow read: if sameCampus(resource.data);
+      allow create: if sameCampus(request.resource.data)
+        && (hasRole('teacher') || hasRole('delegate') || isAdmin());
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data)
+        && (hasRole('teacher') || hasRole('delegate') || isAdmin());
+      allow delete: if sameCampus(resource.data) && isAdmin();
+    }
+
+    match /attendance_records/{recordId} {
+      allow read: if (activeCampusMember()
+          && resource.data.studentUid == request.auth.uid)
+        || (isCampusStaff() && sameCampus(resource.data));
+      allow create: if isCampusStaff() && sameCampus(request.resource.data);
+      allow update: if isCampusStaff() && sameCampus(resource.data)
+        && sameCampus(request.resource.data);
+      allow delete: if isAdmin() && sameCampus(resource.data);
+    }
+
+    match /classrooms/{classroomId} {
+      allow read: if sameCampus(resource.data);
+      allow create: if sameCampus(request.resource.data) && isAdmin();
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data) && isAdmin();
+      allow delete: if sameCampus(resource.data) && isAdmin();
+    }
+
+    match /academic_library/{resourceId} {
+      allow read: if sameCampus(resource.data) && resource.data.isPublished == true;
+      allow create: if sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow update: if sameCampus(resource.data)
+        && sameCampus(request.resource.data)
+        && (hasRole('teacher') || isAdmin());
+      allow delete: if sameCampus(resource.data) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if activeCampusMember()
+        && resource.data.recipientUid == request.auth.uid;
+      allow create: if isCampusStaff() && sameCampus(request.resource.data);
+      allow update: if isCampusStaff() && sameCampus(resource.data)
+        && sameCampus(request.resource.data);
+      allow delete: if isAdmin() && sameCampus(resource.data);
+    }
+
+    match /tuition_payments/{paymentId} {
+      allow read: if (activeCampusMember()
+          && resource.data.studentUid == request.auth.uid)
+        || (isAdmin() && sameCampus(resource.data));
+      allow create: if isAdmin() && sameCampus(request.resource.data);
+      allow update: if isAdmin() && sameCampus(resource.data)
+        && sameCampus(request.resource.data);
+      allow delete: if isAdmin() && sameCampus(resource.data);
+    }
+
+    match /scholarships/{scholarshipId} {
+      allow read: if sameCampus(resource.data)
+        && resource.data.isPublished == true;
+      allow create: if isAdmin() && sameCampus(request.resource.data);
+      allow update: if isAdmin() && sameCampus(resource.data)
+        && sameCampus(request.resource.data);
+      allow delete: if isAdmin() && sameCampus(resource.data);
+    }
+
+    // Collections outside the approved campus contract are denied by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
