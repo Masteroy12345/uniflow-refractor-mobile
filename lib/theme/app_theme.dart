@@ -55,8 +55,8 @@ class AppColors {
   AppColors._();
 
   // ── Fond & surfaces ──────────────────────────────────────────────────────
-  /// Fond général campus, gris clair de référence.
-  static const Color background = Color(0xFFF3F4F6);
+  /// Fond général campus, gris très clair aéré (#F8FAFC).
+  static const Color background = Color(0xFFF8FAFC);
 
   /// Surface des cartes — blanc pur.
   static const Color cardWhite = Color(0xFFFFFFFF);

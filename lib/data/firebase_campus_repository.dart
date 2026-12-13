@@ -77,7 +77,13 @@ final scholarshipsProvider = StreamProvider<List<QueryDocumentSnapshot<Map<Strin
   return Stream.fromFuture(repository.profile(user.uid)).asyncExpand((profile) {
     final universityId = profile?['universityId']?.toString() ?? '';
     if (universityId.isEmpty) return Stream.value(const <QueryDocumentSnapshot<Map<String, dynamic>>>[]);
-    return repository.watchQuery('scholarships',
-        field: 'universityId', equals: universityId, orderBy: 'createdAt', descending: true);
+    return repository
+        .collection('scholarships')
+        .where('universityId', isEqualTo: universityId)
+        .where('isPublished', isEqualTo: true)
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .snapshots()
+        .map((snapshot) => snapshot.docs);
   });
 });
