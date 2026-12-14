@@ -8,9 +8,7 @@ import '../widgets/auth_widgets.dart';
 import '../widgets/feedback.dart';
 import '../widgets/phosphor.dart';
 
-/// Récupération de mot de passe : Appwrite envoie un e-mail dont le lien mène
-/// à la page `reset-password` du web, la seule plateforme d'où un mot de passe
-/// peut être changé sans session.
+/// Envoi d’un lien de récupération via le dépôt d’authentification.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -33,7 +31,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Future<void> _submit() async {
     final email = _email.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      setState(() => _error = 'Adresse e-mail invalide.');
+      setState(() => _error = 'Saisissez une adresse e-mail valide, par exemple nom@domaine.cm.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -66,13 +64,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               title: 'E-mail envoyé',
               message: 'Si un compte existe pour ${_email.text.trim()}, un lien de '
                   'réinitialisation vient de lui être envoyé.\n\n'
-                  '⚠️ ATTENTION SPAM : Pensez impérativement à vérifier votre dossier '
-                  '« Spam / Courrier indésirable » ou « Promotions » dans votre boîte de messagerie '
-                  '(Gmail, Outlook, Yahoo). L\'expéditeur officiel est uniflow@kernelforge.codes.',
+                  'Pensez aussi à vérifier votre dossier '
+                  '« Spam / Courrier indésirable » ou « Promotions » dans votre boîte e-mail (Gmail, Outlook ou Yahoo).',
               actionLabel: 'Retour à la connexion',
               onAction: _back,
             )
           else ...[
+            Center(child: Image.asset('assets/mascot/uni_shield.webp', height: 76, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 8))),
             AuthSheetTitle(
               title: 'Mot de passe oublié',
               prompt: 'Vous vous en souvenez ?',
@@ -98,7 +96,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _busy ? null : _submit(),
               decoration: const InputDecoration(
-                  labelText: 'Email', prefixIcon: PhosphorIcon(PhosphorIconsBold.envelope, size: 20)),
+                  labelText: 'Adresse e-mail', prefixIcon: PhosphorIcon(PhosphorIconsBold.envelope, size: 20)),
             ),
             const SizedBox(height: 20),
             GradientButton(label: 'Envoyer le lien', isLoading: _busy, onPressed: _busy ? null : _submit),

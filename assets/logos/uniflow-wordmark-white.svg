@@ -1,65 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 140" fill="none">
-  <defs>
-    <!-- Dynamic Circuit Gradient from Deep Navy to Radiant Emerald Teal -->
-    <linearGradient id="uf-circuit-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#1E3A8A" />
-      <stop offset="45%" stop-color="#2563EB" />
-      <stop offset="80%" stop-color="#0284C7" />
-      <stop offset="100%" stop-color="#0D9488" />
-    </linearGradient>
-
-    <!-- Emerald Teal to Bright Mint for Mortarboard & Arrow -->
-    <linearGradient id="uf-cap-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0D9488" />
-      <stop offset="60%" stop-color="#14B8A8" />
-      <stop offset="100%" stop-color="#2DD4BF" />
-    </linearGradient>
-
-    <linearGradient id="uf-arrow-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0284C7" />
-      <stop offset="100%" stop-color="#0D9488" />
-    </linearGradient>
-
-    <!-- Soft Glow Filter -->
-    <filter id="uf-subtle-glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0D9488" flood-opacity="0.25"/>
-    </filter>
-  </defs>
-
-  <!-- EMBLEM ICON GROUP (U-Loop + Cap + Growth Arrow) -->
-  <g transform="translate(18, 12)">
-    <!-- Main Outer U Circuit Track -->
-    <path d="M 34 52 C 24 74, 28 104, 52 116 C 76 128, 104 118, 114 92 C 120 78, 120 62, 118 48"
-          fill="none"
-          stroke="url(#uf-circuit-grad)"
-          stroke-width="16"
-          stroke-linecap="round"
-          stroke-linejoin="round" />
-
-    <!-- Sleek Ascending Growth Arrow Tip -->
-    <path d="M 100 58 L 118 30 L 136 58 Z" fill="url(#uf-arrow-grad)" filter="url(#uf-subtle-glow)" />
-
-    <!-- Modern Dynamic Circuit Nodes & Pulses on Left Arm -->
-    <path d="M 32 75 C 42 80, 52 88, 62 96" fill="none" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round" />
-    <path d="M 40 90 C 50 95, 60 102, 72 108" fill="none" stroke="#0284C7" stroke-width="3.5" stroke-linecap="round" />
-    <circle cx="62" cy="96" r="3.5" fill="#2563EB" />
-    <circle cx="72" cy="108" r="3.5" fill="#0284C7" />
-    <circle cx="32" cy="75" r="2.8" fill="#FFFFFF" />
-    <circle cx="40" cy="90" r="2.8" fill="#FFFFFF" />
-
-    <!-- Sleek Graduation Mortarboard Diamond Cap -->
-    <polygon points="76,8 126,30 76,52 26,30" fill="url(#uf-cap-grad)" filter="url(#uf-subtle-glow)" />
-    <!-- Under Cap Base -->
-    <path d="M 46 40 L 46 54 C 46 64, 106 64, 106 54 L 106 40 Z" fill="#1E3A8A" opacity="0.92" />
-    <!-- Center Button & Hanging Tassel -->
-    <circle cx="76" cy="30" r="4.2" fill="#FFFFFF" />
-    <path d="M 76 30 Q 36 34 26 52" fill="none" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" />
-    <polygon points="23,52 29,52 27,66 21,66" fill="#14B8A8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" role="img" aria-labelledby="title">
+  <title id="title">UniFlow by KERNEL FORGE</title>
+  <g transform="translate(8 8) scale(0.625)">
+    <rect x="4" y="4" width="120" height="120" rx="28" fill="#1E3A8A" stroke="#0F172A" stroke-width="5"/>
+    <path d="M24 80C38 89 54 91 64 100C74 91 90 89 104 80V92C90 100 76 102 68 110H60C52 102 38 100 24 92V80Z" fill="#0D9488"/>
+    <path d="M26 36C36 42 42 46 42 54V72C42 79 52 84 62 91V100C46 90 26 86 26 70V36Z" fill="#FFFFFF"/>
+    <path d="M102 36C92 42 86 46 86 54V72C86 79 76 84 66 91V100C82 90 102 86 102 70V36Z" fill="#FFFFFF"/>
+    <path d="M64 46L84 55L64 64L44 55L64 46Z" fill="#FFFFFF"/>
+    <path d="M52 62L64 67.5L76 62V70L64 76L52 70V62Z" fill="#FFFFFF"/>
+    <path d="M64 19C65.4 25.4 67.8 27.8 74 29.2C67.8 30.6 65.4 33 64 39.4C62.6 33 60.2 30.6 54 29.2C60.2 27.8 62.6 25.4 64 19Z" fill="#F59E0B"/>
   </g>
-
-  <!-- TYPOGRAPHY : UniFlow -->
-  <g transform="translate(170, 88)">
-    <text x="0" y="0" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="64" font-weight="900" fill="#1E3A8A" letter-spacing="-2">Uni<tspan fill="#0D9488">Flow</tspan></text>
-    <text x="4" y="24" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" fill="#64748B" letter-spacing="3.5">ÉCOSYSTÈME AUTONOME</text>
-  </g>
+  <text x="104" y="52" font-family="'Inter', system-ui, sans-serif" font-size="38" font-weight="800" letter-spacing="-0.03em" fill="#F8FAFC">Uni<tspan fill="#2DD4BF">Flow</tspan></text>
+  <text x="106" y="74" font-family="'Inter', system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="0.18em" fill="#CBD5E1">BY KERNEL FORGE</text>
 </svg>

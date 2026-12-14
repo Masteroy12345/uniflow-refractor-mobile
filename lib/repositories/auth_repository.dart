@@ -58,7 +58,7 @@ Map<String, dynamic> registrationProfileDocument(RegistrationInput input,
     'level': (input.level ?? '').trim().toUpperCase(),
     'studentNumber': input.matricule.trim(),
     'role': 'student',
-    'status': 'pending',
+    'status': 'active',
     'photoUrl': null,
     'createdAt': FieldValue.serverTimestamp(),
     'updatedAt': FieldValue.serverTimestamp(),
@@ -101,8 +101,75 @@ class AuthRepository {
   }
 
   Future<void> logout() => _auth.signOut();
-  Future<void> loginWithGoogle() async =>
-      throw AuthException('La connexion Google n’est pas configurée pour ce projet.');
+
+  fb.User? get currentFirebaseUser => _auth.currentUser;
+
+  /// Authentification directe via Google OAuth (Firebase Auth).
+  /// Retourne le profil `UniFlowUser` si `users/{uid}` existe déjà, sinon `null`
+  /// pour déclencher l'écran de complétion du profil campus.
+  Future<UniFlowUser?> loginWithGoogle() async {
+    try {
+      final provider = fb.GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
+      await _auth.signInWithProvider(provider);
+      return await getCurrentUser();
+    } on fb.FirebaseAuthException catch (e) {
+      throw AuthException(_authMessage(e));
+    }
+  }
+
+  /// Finalise et active immédiatement le profil étudiant (`status: active`, `role: student`) après une
+  /// connexion Google directe lorsque `users/{uid}` n'existe pas encore.
+  Future<UniFlowUser> completeGoogleProfile({
+    required String name,
+    required String university,
+    required String faculty,
+    required String program,
+    required String level,
+    required String matricule,
+    String phone = '',
+  }) async {
+    final account = _auth.currentUser;
+    if (account == null) {
+      throw AuthException('Session Google expirée. Reconnectez-vous avec Google.');
+    }
+    if (name.trim().length < 2) throw AuthException('Indiquez votre nom complet.');
+    if (university.trim().isEmpty) throw AuthException('Indiquez l’identifiant de votre université.');
+    if (faculty.trim().isEmpty) throw AuthException('Indiquez l’identifiant de votre faculté.');
+    if (program.trim().isEmpty) throw AuthException('Indiquez l’identifiant de votre filière.');
+    final normalizedLevel = level.trim().toUpperCase();
+    if (!academicLevelPattern.hasMatch(normalizedLevel)) {
+      throw AuthException('Indiquez un niveau valide (ex. L1, L2, M1).');
+    }
+    if (matricule.trim().isEmpty) throw AuthException('Indiquez votre matricule étudiant.');
+
+    final normalizedName = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final parts = normalizedName.split(' ');
+    try {
+      await account.updateDisplayName(normalizedName);
+      await _db.collection('users').doc(account.uid).set({
+        'uid': account.uid,
+        'email': (account.email ?? '').trim().toLowerCase(),
+        'displayName': normalizedName,
+        'firstName': parts.first,
+        'lastName': parts.length > 1 ? parts.skip(1).join(' ') : '',
+        'phone': phone.trim(),
+        'universityId': university.trim(),
+        'facultyId': faculty.trim(),
+        'programId': program.trim(),
+        'level': normalizedLevel,
+        'studentNumber': matricule.trim(),
+        'role': 'student',
+        'status': 'active',
+        'photoUrl': account.photoURL,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return (await getCurrentUserStrict())!;
+    } on FirebaseException catch (e) {
+      throw AuthException(
+          'Profil campus non enregistré (${e.code}). Vérifiez votre connexion et les règles Firestore.');
+    }
+  }
 
   Future<UniFlowUser> register(RegistrationInput input) async {
     final invalid = validateRegistration(input);

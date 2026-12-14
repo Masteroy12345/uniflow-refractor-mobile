@@ -128,6 +128,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final hasPhoto = user?.avatarFileId != null && user!.avatarFileId!.isNotEmpty;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.textPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.textMuted;
 
     return Column(
       children: [
@@ -136,7 +140,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: ListView(
             padding: AppInsets.pageList,
             children: [
-              SectionCard(
+              _SettingsCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -147,10 +151,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         avatarFileId: user?.avatarFileId,
                         uploading: _uploading,
                       ),
-                      title: Text(user?.name ?? 'Non connecté', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      title: Text(user?.name ?? 'Non connecté', style: TextStyle(fontWeight: FontWeight.w600, color: textPrimary)),
                       subtitle: Text(
                         user == null ? 'Aucune session active' : '${user.role} · ${user.email}',
-                        style: const TextStyle(fontSize: 12),
+                        style: TextStyle(fontSize: 12, color: textSecondary),
                       ),
                     ),
                     if (user != null) ...[
@@ -177,9 +181,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'JPEG, PNG ou WebP · 5 Mo maximum',
-                        style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 11, color: textSecondary),
                       ),
                       if (_photoError != null) ...[
                         const SizedBox(height: 8),
@@ -190,8 +194,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ],
                     const OfflineSettingsSection(),
-                    const Divider(height: 24),
-                    const Divider(height: 1),
+                    Divider(height: 24, color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
+                    Divider(height: 1, color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const IconTile(
@@ -204,7 +208,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           const PhosphorIcon(PhosphorIconsBold.caretRight, size: 18, color: AppColors.textSecondary),
                       onTap: () => GoRouter.of(context).push('/equipe'),
                     ),
-                    const Divider(height: 1),
+                    Divider(height: 1, color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
                     ListTile(
                       key: const ValueKey('settings-about'),
                       contentPadding: EdgeInsets.zero,
@@ -220,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => GoRouter.of(context).push('/a-propos'),
                     ),
                     if (user != null) ...[
-                      const Divider(height: 1),
+                      Divider(height: 1, color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const IconTile(
@@ -231,7 +235,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         title: const Text('Se déconnecter', style: TextStyle(color: AppColors.danger)),
                         onTap: _logout,
                       ),
-                      const Divider(height: 1),
+                      Divider(height: 1, color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const IconTile(
@@ -240,7 +244,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             variant: IconTileVariant.soft,
                             size: IconTile.dense),
                         title: const Text('Supprimer mon compte'),
-                        subtitle: const Text('Définitif, en deux confirmations', style: TextStyle(fontSize: 12)),
+                        subtitle: Text('Définitif, en deux confirmations', style: TextStyle(fontSize: 12, color: textMuted)),
                         trailing:
                             const PhosphorIcon(PhosphorIconsBold.caretRight, size: 18, color: AppColors.textSecondary),
                         onTap: () => Navigator.of(context).push(
@@ -300,6 +304,26 @@ class _PhotoAvatar extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: isDark ? AppColors.darkSurface : AppColors.cardWhite,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        side: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }

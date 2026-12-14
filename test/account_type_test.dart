@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uniflow_mobile/repositories/auth_repository.dart';
 
 void main() {
-  test('le profil public suit exactement users/{uid} et reste student/pending', () {
+  test('le profil public suit exactement users/{uid} et reste student/active', () {
     const input = RegistrationInput(
         email: 'etudiant@example.edu',
         password: 'motdepasse',
@@ -38,7 +38,7 @@ void main() {
     expect(profile['programId'], 'prog-1');
     expect(profile['studentNumber'], 'M-12');
     expect(profile['role'], 'student');
-    expect(profile['status'], 'pending');
+    expect(profile['status'], 'active');
     expect(profile.containsKey('accountType'), isFalse);
   });
 }

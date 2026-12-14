@@ -169,13 +169,21 @@ IconData teamMemberIcon(TeamMember member) {
   if (RegExp(r'mobile|android|ios').hasMatch(haystack)) {
     return PhosphorIconsFill.deviceMobile;
   }
-  if (member.team == 'Leadership') return PhosphorIconsFill.crown;
-  if (member.team == 'Backend') return PhosphorIconsFill.hardDrives;
+  if (member.team == 'Direction & CEO' || member.team == 'Leadership') return PhosphorIconsFill.crown;
+  if (member.team == 'Sécurité, Cloud & Infrastructure' || member.team == 'Backend') {
+    return PhosphorIconsFill.hardDrives;
+  }
   return PhosphorIconsFill.code;
 }
 
-/// Les catégories de filtre de la page, dans l'ordre des pastilles du web.
-const List<String> teamFilters = ['Tous', 'Leadership', 'Frontend', 'Backend'];
+/// Les 4 pôles officiels de Kernel Forge (alignés sur https://kernelforge.codes/team).
+const List<String> teamFilters = [
+  'Tous',
+  'Direction & CEO',
+  'Design, Produit & Marketing',
+  'Développeurs & Produits',
+  'Sécurité, Cloud & Infrastructure',
+];
 
 /// Membres de [category] ; « Tous » ne filtre rien.
 List<TeamMember> filterTeamMembers(List<TeamMember> members, String category) {

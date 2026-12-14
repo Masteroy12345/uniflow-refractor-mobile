@@ -66,6 +66,6 @@ void main() {
         email: 'e@x.edu',
         name: 'Étudiant');
     expect(profile['role'], 'student');
-    expect(profile['status'], 'pending');
+    expect(profile['status'], 'active');
   });
 }

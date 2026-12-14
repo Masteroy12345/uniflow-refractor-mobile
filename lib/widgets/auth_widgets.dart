@@ -54,12 +54,14 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBackground = isDark ? AppColors.darkBackground : AppColors.primaryBlue;
     // Le bandeau est bleu : icônes de statut claires. La feuille blanche
     // repose sur la barre de navigation : icônes sombres en bas.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.surBleu,
       child: Scaffold(
-        backgroundColor: AppColors.primaryBlue,
+        backgroundColor: pageBackground,
         resizeToAvoidBottomInset: true,
         body: Stack(
           children: [
@@ -74,8 +76,11 @@ class AuthScaffold extends StatelessWidget {
                 // La feuille occupe au moins ce qui reste sous le bandeau, pour
                 // que le blanc aille jusqu'en bas même avec un formulaire court.
                 final sheetMin = math.max(0.0, constraints.maxHeight - kAuthHeroMinHeight - padding.top);
-                return SingleChildScrollView(
-                  child: Column(
+                return SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: SingleChildScrollView(
+                    child: Column(
                     children: [
                       _Hero(
                         headline: headline,
@@ -130,10 +135,10 @@ class AuthScaffold extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                const Text(
+                                Text(
                                   'UniFlow · KERNEL FORGE · 2026',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                                  style: TextStyle(fontSize: 11.5, color: isDark ? AppColors.darkTextMuted : AppColors.textMuted),
                                 ),
                               ],
                             ),
@@ -141,6 +146,7 @@ class AuthScaffold extends StatelessWidget {
                         ),
                       ),
                     ],
+                    ),
                   ),
                 );
               },
@@ -278,6 +284,7 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 520),
@@ -291,9 +298,9 @@ class _Sheet extends StatelessWidget {
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: isDark ? AppColors.darkSurface : AppColors.cardWhite,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(AppTheme.radiusAuthSheet)),
-            border: const Border(top: BorderSide(color: AppColors.glassBorder, width: 0.5)),
+            border: Border(top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.inputBorder, width: 0.7)),
             boxShadow: [
               BoxShadow(
                 color: AppColors.deepBlue.withValues(alpha: 0.22),
@@ -311,7 +318,7 @@ class _Sheet extends StatelessWidget {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.inputBorder,
+                  color: isDark ? AppColors.darkBorder : AppColors.inputBorder,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -473,6 +480,7 @@ class AuthSheetTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Text(
@@ -480,7 +488,7 @@ class AuthSheetTitle extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.h1,
+          style: AppTextStyles.h1.copyWith(color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary),
         ),
         if (prompt != null && actionLabel != null) ...[
           const SizedBox(height: 4),
@@ -490,7 +498,7 @@ class AuthSheetTitle extends StatelessWidget {
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(prompt!, style: AppTextStyles.bodySmall),
+              Text(prompt!, style: AppTextStyles.bodySmall.copyWith(color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary)),
               const SizedBox(width: 2),
               TextButton(
                 onPressed: onAction,
@@ -499,7 +507,7 @@ class AuthSheetTitle extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text(actionLabel!, style: AppTextStyles.link),
+                child: Text(actionLabel!, style: AppTextStyles.link.copyWith(color: isDark ? const Color(0xFF60A5FA) : AppColors.primaryBlue)),
               ),
             ],
           ),

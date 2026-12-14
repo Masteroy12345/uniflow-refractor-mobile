@@ -111,14 +111,23 @@ class AppColors {
   static const Color amberLight = Color(0xFFFBBF24);
   static const Color authAccent = teal;
 
-  // ── Textes ───────────────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF111827);
-  static const Color textSecondary = Color(0xFF4B5563);
-  static const Color textMuted = Color(0xFF9CA3AF);
+  // ── Textes (Unified Slate Scale, WCAG AA ≥ 4.5:1) ───────────────────────
+  static const Color textPrimary = Color(0xFF0F172A);
+  static const Color textSecondary = Color(0xFF475569);
+  static const Color textMuted = Color(0xFF64748B);
 
   // ── Bordures ─────────────────────────────────────────────────────────────
-  static const Color inputBorder = Color(0xFFE5E7EB);
-  static const Color divider = Color(0xFFF3F4F6);
+  static const Color inputBorder = Color(0xFFE2E8F0);
+  static const Color divider = Color(0xFFF1F5F9);
+
+  // ── Mode sombre (aligné DESIGN.md Web & Desktop) ─────────────────────────
+  static const Color darkBackground = Color(0xFF0B1120);
+  static const Color darkSurface = Color(0xFF131C31);
+  static const Color darkSurfaceMuted = Color(0xFF1E293B);
+  static const Color darkBorder = Color(0xFF23314D);
+  static const Color darkTextPrimary = Color(0xFFF8FAFC);
+  static const Color darkTextSecondary = Color(0xFFCBD5E1);
+  static const Color darkTextMuted = Color(0xFF94A3B8);
 
   // ── États ────────────────────────────────────────────────────────────────
   static const Color danger = Color(0xFFEF4444);

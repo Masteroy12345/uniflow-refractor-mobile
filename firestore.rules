@@ -1,6 +1,34 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model (users/{uid} Student Self-Registration)
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (must equal request.auth.uid on create)
+    // Fields on student creation (email/password signup or Google OAuth onboarding):
+    //   - uid: string (required, non-empty, <= 128 chars, == {uid})
+    //   - email: string (required, valid email format, 3..254 chars)
+    //   - displayName: string (required, non-empty, <= 160 chars)
+    //   - firstName: string (required, non-empty, <= 100 chars)
+    //   - lastName: string (required, <= 100 chars; empty string allowed for single-word full names on mobile/desktop)
+    //   - universityId: string (required, non-empty, <= 64 chars)
+    //   - facultyId: string (required, non-empty, <= 64 chars)
+    //   - programId: string (required, non-empty, <= 64 chars)
+    //   - level: string (required, non-empty, <= 32 chars)
+    //   - studentNumber: string (required, non-empty, <= 64 chars)
+    //   - role: string (required, must be 'student' on create; immutable by self-update)
+    //   - status: string (required, must be 'active' on create; immutable by self-update)
+    //   - phone: string (optional, <= 40 chars)
+    //   - photoUrl: string | null (optional, empty string or http(s) URL <= 2048 chars)
+    //   - createdAt: timestamp (optional on create)
+    //   - updatedAt: timestamp (optional on create)
+    //
+    // All other campus collections and read/update/delete rules follow the
+    // campus contract defined below.
+    // ===============================================================
+
     function signedIn() {
       return request.auth != null;
     }
@@ -46,16 +74,73 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    function isNonEmptyString(value, maxLen) {
+      return value is string
+        && value.trim().size() > 0
+        && value.size() <= maxLen;
+    }
+
+    function isBoundedString(value, maxLen) {
+      return value is string && value.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    }
+
+    function isValidOptionalPhone(data) {
+      return !('phone' in data) || isBoundedString(data.phone, 40);
+    }
+
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoUrl' in data)
+        || data.photoUrl == null
+        || (data.photoUrl is string
+          && data.photoUrl.size() <= 2048
+          && (data.photoUrl == '' || data.photoUrl.matches("^https?://\\S+$")));
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isValidStudentIdentityFields(data) {
+      return isNonEmptyString(data.uid, 128)
+        && isValidEmail(data.email)
+        && isNonEmptyString(data.displayName, 160)
+        && isNonEmptyString(data.firstName, 100)
+        && isBoundedString(data.lastName, 100)
+        && (data.lastName == '' || data.lastName.trim().size() > 0)
+        && isNonEmptyString(data.universityId, 64)
+        && isNonEmptyString(data.facultyId, 64)
+        && isNonEmptyString(data.programId, 64)
+        && isNonEmptyString(data.level, 32)
+        && isNonEmptyString(data.studentNumber, 64)
+        && isValidOptionalPhone(data)
+        && isValidOptionalPhotoUrl(data)
+        && isValidOptionalTimestamp(data, 'createdAt')
+        && isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
     match /users/{uid} {
       allow create: if self(uid)
-        && request.resource.data.uid == uid
-        && request.resource.data.role == 'student'
-        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasAll([
+          'uid', 'email', 'displayName', 'firstName', 'lastName',
+          'universityId', 'facultyId', 'programId', 'level', 'studentNumber',
+          'role', 'status'
+        ])
         && request.resource.data.keys().hasOnly([
           'uid', 'email', 'displayName', 'firstName', 'lastName', 'phone',
           'universityId', 'facultyId', 'programId', 'level', 'studentNumber',
           'role', 'status', 'photoUrl', 'createdAt', 'updatedAt'
-        ]);
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'student'
+        && request.resource.data.status == 'active'
+        && isValidStudentIdentityFields(request.resource.data);
       allow read: if self(uid)
         || (hasRole('admin') && resource.data.universityId == profile().universityId)
         || isPlatformAdmin();

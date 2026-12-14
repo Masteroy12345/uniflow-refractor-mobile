@@ -28,13 +28,10 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
   /// Bascule entre photos réelles et avatars anime générés (comme sur le Web).
   bool _showAvatars = true;
 
-  /// Pile réellement en production. Le bandeau citait encore « NestJS API »
-  /// et « Express Backend » : l'API intermédiaire a disparu avec la migration,
-  /// UniFlow n'a plus qu'un seul backend, Appwrite Cloud.
+  /// Technologies utilisées par UniFlow et KERNEL FORGE.
   static const List<String> _technologies = [
-    'Appwrite Cloud',
-    'Appwrite Functions',
-    'Realtime Appwrite',
+    'Firebase Auth',
+    'Cloud Firestore',
     'React + TypeScript',
     'Tailwind CSS',
     'Flutter mobile & bureau',
@@ -331,10 +328,11 @@ class _CarteMembre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = teamAccentStyle(mapTeamAccent(membre.accent));
     final avatarPath = _resolvedAvatar();
 
-    return SectionCard(
+    return _TeamCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -387,10 +385,10 @@ class _CarteMembre extends StatelessWidget {
             membre.name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
               height: 1.25,
             ),
           ),
@@ -399,10 +397,10 @@ class _CarteMembre extends StatelessWidget {
             membre.role,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.primaryBlue,
+              color: isDark ? const Color(0xFF60A5FA) : AppColors.primaryBlue,
             ),
           ),
           if (membre.subTeam.isNotEmpty) ...[
@@ -411,11 +409,11 @@ class _CarteMembre extends StatelessWidget {
               membre.subTeam,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextMuted : AppColors.textMuted),
             ),
           ],
           const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.inputBorder),
+          Divider(height: 1, color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -556,7 +554,7 @@ class _Intro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
+    return _TeamCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -622,10 +620,11 @@ class _Statistiques extends StatelessWidget {
     // « 9 », « 5 », « 3 », « 1 », et ces chiffres seraient devenus faux dès le
     // premier ajout de membre depuis l'administration.
     final tuiles = <Widget>[
-      _tuile('Membres au total', membres.length, PhosphorIconsDuotone.usersFour, AppColors.primaryBlue),
-      _tuile('Ingénieurs Frontend', _compter('Frontend'), PhosphorIconsDuotone.laptop, AppColors.purple),
-      _tuile('Ingénieurs Backend & BD', _compter('Backend'), PhosphorIconsDuotone.hardDrives, AppColors.teal),
-      _tuile('Lead & Architecture', _compter('Leadership'), PhosphorIconsDuotone.crown, AppColors.warning),
+      _tuile(context, 'Membres au total', membres.length, PhosphorIconsDuotone.usersFour, AppColors.primaryBlue),
+      _tuile(context, 'Direction & CEO', _compter('Direction & CEO'), PhosphorIconsDuotone.crown, AppColors.warning),
+      _tuile(context, 'Design, Produit & Marketing', _compter('Design, Produit & Marketing'), PhosphorIconsDuotone.palette, AppColors.purple),
+      _tuile(context, 'Développeurs & Produits', _compter('Développeurs & Produits'), PhosphorIconsDuotone.code, AppColors.teal),
+      _tuile(context, 'Sécurité, Cloud & Infrastructure', _compter('Sécurité, Cloud & Infrastructure'), PhosphorIconsDuotone.hardDrives, AppColors.primaryBlue),
     ];
 
     return LayoutBuilder(
@@ -646,8 +645,9 @@ class _Statistiques extends StatelessWidget {
 
   int _compter(String equipe) => membres.where((m) => m.team == equipe).length;
 
-  Widget _tuile(String label, int valeur, IconData icone, Color couleur) {
-    return SectionCard(
+  Widget _tuile(BuildContext context, String label, int valeur, IconData icone, Color couleur) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return _TeamCard(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -664,10 +664,10 @@ class _Statistiques extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             '$valeur',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 2),
@@ -675,7 +675,7 @@ class _Statistiques extends StatelessWidget {
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 10.5, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
           ),
         ],
       ),
@@ -690,7 +690,7 @@ class _BandeauTechnologies extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
+    return _TeamCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -818,6 +818,27 @@ class _AppelGithub extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TeamCard extends StatelessWidget {
+  const _TeamCard({required this.child, this.padding = const EdgeInsets.all(16)});
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: isDark ? AppColors.darkSurface : AppColors.cardWhite,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        side: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.inputBorder),
+      ),
+      child: Padding(padding: padding, child: child),
     );
   }
 }

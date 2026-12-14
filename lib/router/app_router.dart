@@ -9,6 +9,7 @@ import '../widgets/app_shell.dart';
 import '../screens/login.dart';
 import '../screens/onboarding.dart';
 import '../screens/register.dart';
+import '../screens/complete_profile_screen.dart';
 import '../screens/forgot_password.dart';
 import 'shell_pages.dart';
 
@@ -18,7 +19,7 @@ const Set<String> inactiveCampusPaths = {'/matieres', '/taches', '/agenda', '/ab
 /// Adresses accessibles sans session. Une fois connecté, elles ramènent à
 /// l'accueil : revenir sur l'inscription avec une session ouverte ferait
 /// échouer `account.create`.
-const Set<String> publicPaths = {onboardingPath, '/login', '/register', '/mot-de-passe-oublie'};
+const Set<String> publicPaths = {onboardingPath, '/login', '/register', '/completer-profil', '/mot-de-passe-oublie'};
 
 /// Présentation du premier lancement, avant la connexion.
 const String onboardingPath = '/bienvenue';
@@ -171,6 +172,10 @@ List<RouteBase> _appRoutes() => [
       GoRoute(
         path: '/register',
         builder: (_, __) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/completer-profil',
+        builder: (_, __) => const CompleteProfileScreen(),
       ),
       GoRoute(path: '/mot-de-passe-oublie', builder: (_, __) => const ForgotPasswordScreen()),
       // Les pages connectées viennent de `shell_pages.dart` : la même table
