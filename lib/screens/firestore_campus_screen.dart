@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/campus_timetable_views.dart';
+import '../widgets/campus_validation_helper.dart';
 
 /// Écran de lecture Firestore pour les collections du contrat campus.
 /// Interface aérée (Light/Dark), filtres alignés sur `firestore.rules`,
@@ -293,7 +294,7 @@ class _FirestoreCampusScreenState extends ConsumerState<FirestoreCampusScreen> {
                               onTap: () => _showDetailSheet(context, heading, doc.id, data, status),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                child: Row(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
@@ -326,7 +327,7 @@ class _FirestoreCampusScreenState extends ConsumerState<FirestoreCampusScreen> {
                                       _StatusPill(status: status),
                                     ],
                                   ],
-                                ),
+                                ), if (validationActionsFor(widget.collection, data, doc.id, user.role, user.uid).isNotEmpty) Wrap(spacing: 6, runSpacing: 6, children: [for (final action in validationActionsFor(widget.collection, data, doc.id, user.role, user.uid)) ActionChip(label: Text(action.label), onPressed: () async { try { await applyCampusValidation(db: ref.read(firestoreProvider), collection: widget.collection, docId: doc.id, patch: action.patch, actorUniversityId: user.universityId, actorUid: user.uid, recipientUid: (data['studentUid'] ?? data['uid'])?.toString(), notifyTitle: action.notifyTitle, notifyMessage: action.notifyMessage); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${action.label} effectué'))); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Échec : $e'))); } })]), if(widget.collection=='users' && doc.id!=user.uid && data['uid']!=user.uid && user.role.trim().toLowerCase()=='admin') Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_showUserManagement(context,doc.id,data,user.uid,user.universityId),icon:const Icon(Icons.manage_accounts),label:const Text('Gérer le compte')))]),
                               ),
                             ),
                           );
@@ -393,7 +394,7 @@ class _FirestoreCampusScreenState extends ConsumerState<FirestoreCampusScreen> {
   Widget _catalogCard(BuildContext context,String id,Map<String,dynamic> d,String heading,String? status,Color surface,Color border,Color primary,Color secondary){
     final room=widget.collection=='classrooms';final code=_first(d,const['courseCode','code'],'');final title=room?_first(d,const['name','title'],'Salle'): _first(d,const['courseName','title'],heading);
     final details=room?[d['kind'],d['capacity']==null?null:'${d['capacity']} places',d['building'],d['facultyId']]:[d['teachers']??d['teacherName'],[d['facultyId'],d['programId'],d['level']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · '),[d['academicYear'],d['semester']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' · ')];
-    return Card(color:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:BorderSide(color:border)),clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>_showDetailSheet(context,title,id,d,status),child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[if(code.isNotEmpty)Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:AppColors.primary50,borderRadius:BorderRadius.circular(8)),child:Text(code,style:const TextStyle(color:AppColors.primaryBlue,fontWeight:FontWeight.w700,fontSize:12))),const Spacer(),if(status!=null&&status.isNotEmpty)_StatusPill(status:status)]),const SizedBox(height:8),Row(children:[Expanded(child:Text(title,style:TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:primary))),if(d['isOptional']==true&&!room)const _StatusPill(status:'Optionnelle')]),for(final value in details)if(value!=null&&value.toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text(value.toString(),style:TextStyle(fontSize:12,color:secondary))),]))));
+    return Card(color:surface,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:BorderSide(color:border)),clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>_showDetailSheet(context,title,id,d,status),child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[if(code.isNotEmpty)Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:AppColors.primary50,borderRadius:BorderRadius.circular(8)),child:Text(code,style:const TextStyle(color:AppColors.primaryBlue,fontWeight:FontWeight.w700,fontSize:12))),const Spacer(),if(status!=null&&status.isNotEmpty)_StatusPill(status:status)]),const SizedBox(height:8),Row(children:[Expanded(child:Text(title,style:TextStyle(fontSize:16,fontWeight:FontWeight.w700,color:primary))),if(d['isOptional']==true&&!room)const _StatusPill(status:'Optionnelle')]),for(final value in details)if(value!=null&&value.toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text(value.toString(),style:TextStyle(fontSize:12,color:secondary))), Builder(builder: (ctx) { final user = ref.read(currentUserProvider); if (user == null) return const SizedBox.shrink(); final actions = validationActionsFor(widget.collection, d, id, user.role, user.uid); if (actions.isEmpty) return const SizedBox.shrink(); return Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 6, runSpacing: 6, children: [for (final action in actions) ActionChip(label: Text(action.label), onPressed: () async { try { await applyCampusValidation(db: ref.read(firestoreProvider), collection: widget.collection, docId: id, patch: action.patch, actorUniversityId: user.universityId, actorUid: user.uid, recipientUid: (d['studentUid'] ?? d['uid'])?.toString(), notifyTitle: action.notifyTitle, notifyMessage: action.notifyMessage); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${action.label} effectué'))); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Échec : $e'))); } })])); }),]))));
   }
 
   void _showDetailSheet(
@@ -496,6 +497,14 @@ class _FirestoreCampusScreenState extends ConsumerState<FirestoreCampusScreen> {
                   },
                 ),
               ),
+              Builder(builder: (context) {
+                final user = ref.read(currentUserProvider);
+                if (user == null) return const SizedBox.shrink();
+                final actions = validationActionsFor(widget.collection, data, docId, user.role, user.uid);
+                final isOtherUser = widget.collection == 'users' && docId != user.uid && data['uid'] != user.uid && user.role.trim().toLowerCase() == 'admin';
+                if (actions.isEmpty && !isOtherUser) return const SizedBox.shrink();
+                return Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 6, runSpacing: 8, children: [for (final action in actions) FilledButton.tonal(onPressed: () async { Navigator.pop(ctx); try { await applyCampusValidation(db: ref.read(firestoreProvider), collection: widget.collection, docId: docId, patch: action.patch, actorUniversityId: user.universityId, actorUid: user.uid, recipientUid: (data['studentUid'] ?? data['uid'])?.toString(), notifyTitle: action.notifyTitle, notifyMessage: action.notifyMessage); if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text('${action.label} effectué'))); } catch (e) { if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text('Échec : $e'))); } }, child: Text(action.label)), if (isOtherUser) FilledButton.tonalIcon(onPressed: () { Navigator.pop(ctx); _showUserManagement(this.context, docId, data, user.uid, user.universityId); }, icon: const Icon(Icons.manage_accounts), label: const Text('Gérer le compte'))]));
+              }),
             ],
           ),
         ),
@@ -508,6 +517,10 @@ class _FirestoreCampusScreenState extends ConsumerState<FirestoreCampusScreen> {
     final role = (user.role ?? 'student').toString().toLowerCase();
     final isStaff = role == 'admin' || role == 'teacher' || role == 'delegate';
     switch (collection) {
+      case 'users':
+        if (role != 'admin' || user.universityId.isEmpty) return null;
+        q = q.where('universityId', isEqualTo: user.universityId);
+        break;
       case 'academic_courses':
       case 'academic_schedules':
       case 'academic_assignments':
@@ -558,9 +571,20 @@ class _FirestoreCampusScreenState extends ConsumerState<FirestoreCampusScreen> {
       default:
         return null;
     }
-    final limit = collection == 'academic_schedules' || collection == 'academic_courses' ? 2500 : collection == 'classrooms' ? 250 : 100;
+    final limit = collection == 'users' ? 500 : collection == 'academic_schedules' || collection == 'academic_courses' ? 2500 : collection == 'classrooms' ? 250 : 100;
     return q.limit(limit);
   }
+
+  Future<void> _showUserManagement(BuildContext context, String docId, Map<String,dynamic> data, String actorUid, String universityId) async {
+    final own = docId == actorUid || data['uid'] == actorUid;
+    if (own) return;
+    await showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final role in ['student','delegate','teacher','admin']) ListTile(title: Text('Rôle · $role'), onTap: () async { Navigator.pop(ctx); await _saveUserPatch(docId, {'role': role}, actorUid, universityId); }),
+      ListTile(leading: const Icon(Icons.school_outlined), title: const Text('Éditer cursus'), onTap: () async { Navigator.pop(ctx); final patch = await showCampusCursusEditorSheet(context, universityId: universityId, initialData: data); if (patch != null) await _saveUserPatch(docId, patch, actorUid, universityId); }),
+    ])));
+  }
+
+  Future<void> _saveUserPatch(String id, Map<String,dynamic> patch, String actorUid, String universityId) async { try { await applyCampusValidation(db: ref.read(firestoreProvider), collection:'users',docId:id,patch:patch,actorUniversityId:universityId,actorUid:actorUid); if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Compte mis à jour'))); } catch(e) { if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Échec : $e'))); } }
 
   String _first(Map<String, dynamic> values, List<String> keys, String fallback) {
     for (final key in keys) {

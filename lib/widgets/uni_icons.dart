@@ -71,6 +71,8 @@ class UniIcons {
   static const UniIcon library = UniIcon(PhosphorIconsDuotone.books, PhosphorIconsFill.books, PhosphorIconsBold.books);
   static const UniIcon directory =
       UniIcon(PhosphorIconsDuotone.addressBook, PhosphorIconsFill.addressBook, PhosphorIconsBold.addressBook);
+  static const UniIcon coordination =
+      UniIcon(PhosphorIconsDuotone.checkCircle, PhosphorIconsFill.checkCircle, PhosphorIconsBold.checkCircle);
   static const UniIcon accounts =
       UniIcon(PhosphorIconsDuotone.userGear, PhosphorIconsFill.userGear, PhosphorIconsBold.userGear);
   static const UniIcon students =

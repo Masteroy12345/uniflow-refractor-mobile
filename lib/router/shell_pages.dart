@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../models/user_role.dart';
 import '../screens/access_denied.dart';
 import '../screens/firestore_campus_screen.dart';
+import '../screens/admin_validations_screen.dart';
 
 /// Décrit l’occupation du bord inférieur d’une page.
 enum BottomEdge { free, fab, composer }
@@ -77,6 +78,10 @@ final List<ShellPage> shellPages = [
       builder: (_) => const FirestoreCampusScreen(title: 'Frais de scolarité', collection: 'tuition_payments')),
   ShellPage(
       path: '/bourses', builder: (_) => const FirestoreCampusScreen(title: 'Bourses', collection: 'scholarships')),
+  ShellPage(path: '/validations', builder: (_) => const AdminValidationsScreen()),
+  ShellPage(path: '/annuaire', builder: (_) => const FirestoreCampusScreen(title: 'Comptes & rôles', collection: 'users')),
+  ShellPage(path: '/depots', builder: (_) => const FirestoreCampusScreen(title: 'Dépôts & rendus', collection: 'academic_submissions')),
+  ShellPage(path: '/salles', builder: (_) => const FirestoreCampusScreen(title: 'Salles de cours', collection: 'classrooms')),
   ShellPage(path: '/acces-refuse', builder: (a) => AccessDeniedScreen(depuis: a.queryParameters['depuis'])),
 ];
 

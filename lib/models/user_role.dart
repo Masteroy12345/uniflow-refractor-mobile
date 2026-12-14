@@ -73,6 +73,10 @@ const List<NavDestination> navDestinations = [
       icon: UniIcons.accounts,
       roles: {UniFlowRole.student, UniFlowRole.admin}),
   NavDestination(path: '/bourses', label: 'Bourses', icon: UniIcons.grades, roles: everyRole),
+  NavDestination(path: '/validations', label: 'Validations', icon: UniIcons.coordination, roles: {UniFlowRole.admin}, barRoles: {UniFlowRole.admin}),
+  NavDestination(path: '/annuaire', label: 'Comptes & rôles', icon: UniIcons.directory, roles: {UniFlowRole.admin}),
+  NavDestination(path: '/depots', label: 'Dépôts & rendus', icon: UniIcons.assignments, roles: {UniFlowRole.delegate, UniFlowRole.teacher, UniFlowRole.admin}),
+  NavDestination(path: '/salles', label: 'Salles de cours', icon: UniIcons.courses, roles: everyRole),
 ];
 
 List<NavDestination> destinationsFor(UniFlowRole role) => navDestinations.where((d) => d.allows(role)).toList();
