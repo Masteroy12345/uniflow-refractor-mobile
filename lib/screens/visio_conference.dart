@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../providers/providers.dart';
 import '../services/local_visio_server.dart';
 import '../theme/app_theme.dart';
@@ -147,16 +150,24 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
   final _messageController = TextEditingController();
   final ScrollController _chatScroll = ScrollController();
 
-  // Métadonnées de session Meet & Synchronisation Desktop <-> Android
-  String _roomId = 'ICT313_AMPHI502_2026';
-  String _courseTitle = 'ICT313 · Architecture des Ordinateurs & Systèmes';
-  String _roomSubtitle = 'Amphi 502 · Relais Campus LAN 0 ms · Présence LMD active';
+  // Métadonnées de session Meet & Synchronisation Desktop <-> Android / Cloud WSS
+  String _roomId = 'INF204-AMPHI';
+  String _courseTitle = 'INF 204 · Architecture des Systèmes & Réseaux';
+  String _roomSubtitle = 'Cloud WSS visio.plastitrace.site · Présence LMD active';
   bool _isCompanionMode = false;
+  bool _isCloudMode = true;
+  String _cloudStatus = 'Connexion...';
   String? _syncedDesktopName;
+  WebSocket? _cloudSocket;
+  Timer? _cloudPingTimer;
+  String? _myCloudPeerId;
+  final List<VisioParticipant> _cloudPeers = [];
 
   late List<VisioParticipant> _participants;
   late List<VisioMessage> _messages;
   late VisioPoll _poll;
+
+  List<VisioParticipant> get _allParticipants => [..._cloudPeers, ..._participants];
 
   @override
   void initState() {
@@ -166,6 +177,7 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
             roomId: _roomId,
             roomTitle: _courseTitle,
           );
+      _connectCloudRoom();
     });
     _participants = [
       const VisioParticipant(
@@ -271,14 +283,223 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
 
   @override
   void dispose() {
+    _disconnectCloudRoom();
     _messageController.dispose();
     _chatScroll.dispose();
     super.dispose();
   }
 
+  String _initialsOf(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).toList();
+    if (parts.isEmpty) return 'UF';
+    return parts.map((p) => p[0].toUpperCase()).join();
+  }
+
+  VisioParticipant _mapCloudPeer(Map<String, dynamic> p) {
+    final name = (p['name'] ?? 'Participant UY1').toString();
+    final rawRole = (p['role'] ?? 'ÉTUDIANT').toString().toUpperCase();
+    final role = rawRole.contains('TEACH') || rawRole.contains('ENSEIGN')
+        ? 'ENSEIGNANT'
+        : rawRole.contains('DELEG')
+            ? 'DÉLÉGUÉ'
+            : rawRole.contains('ADMIN')
+                ? 'ADMIN'
+                : 'ÉTUDIANT';
+    final platform = (p['platform'] ?? 'cloud').toString().toUpperCase();
+    return VisioParticipant(
+      id: (p['id'] ?? '').toString(),
+      name: name,
+      matricule: platform,
+      role: role,
+      initials: _initialsOf(name),
+      micOn: p['micOn'] != false,
+      camOn: p['camOn'] == true,
+      handRaised: p['handRaised'] == true,
+      attendance: VisioAttendance.present100,
+      joinedAt: 'En ligne',
+    );
+  }
+
+  void _disconnectCloudRoom() {
+    _cloudPingTimer?.cancel();
+    _cloudPingTimer = null;
+    try {
+      _cloudSocket?.close();
+    } catch (_) {}
+    _cloudSocket = null;
+    _myCloudPeerId = null;
+  }
+
+  Future<void> _connectCloudRoom() async {
+    _disconnectCloudRoom();
+    if (!_isCloudMode || !mounted) return;
+    setState(() => _cloudStatus = 'Connexion...');
+    try {
+      final wsUrl = LocalVisioServerState.buildCloudWsUrl(_roomId);
+      final socket = await WebSocket.connect(wsUrl);
+      if (!mounted || !_isCloudMode) {
+        await socket.close();
+        return;
+      }
+      _cloudSocket = socket;
+      final user = ref.read(currentUserProvider);
+      final displayName = user?.name.isNotEmpty == true ? user!.name : 'Étudiant Mobile UY1';
+      final role = user?.role ?? 'student';
+      socket.add(jsonEncode({
+        'type': 'join',
+        'roomId': _roomId,
+        'name': displayName,
+        'role': role,
+        'micOn': _micOn,
+        'camOn': _camOn,
+        'handRaised': _handRaised,
+        'platform': Platform.operatingSystem,
+      }));
+      if (mounted) {
+        setState(() => _cloudStatus = 'Cloud WSS');
+      }
+
+      _cloudPingTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (_cloudSocket?.readyState == WebSocket.open) {
+          _cloudSocket!.add(jsonEncode({'type': 'ping'}));
+        }
+      });
+
+      socket.listen(
+        (dynamic raw) {
+          if (!mounted) return;
+          try {
+            final msg = jsonDecode(raw.toString()) as Map<String, dynamic>;
+            final type = msg['type']?.toString();
+            if (type == 'welcome') {
+              _myCloudPeerId = msg['peerId']?.toString();
+              final peersRaw = (msg['peers'] as List<dynamic>?) ?? const [];
+              final historyRaw = (msg['messages'] as List<dynamic>?) ?? const [];
+              setState(() {
+                _cloudPeers
+                  ..clear()
+                  ..addAll(peersRaw.whereType<Map<String, dynamic>>().map(_mapCloudPeer));
+                if (historyRaw.isNotEmpty) {
+                  _messages = historyRaw.whereType<Map<String, dynamic>>().map((m) {
+                    final sid = (m['senderId'] ?? '').toString();
+                    return VisioMessage(
+                      id: (m['id'] ?? '').toString(),
+                      sender: (m['senderName'] ?? 'Campus').toString(),
+                      role: (m['senderRole'] ?? 'CAMPUS').toString().toUpperCase(),
+                      text: (m['text'] ?? '').toString(),
+                      time: (m['time'] ?? '').toString(),
+                      isMe: _myCloudPeerId != null && sid == _myCloudPeerId,
+                    );
+                  }).toList();
+                }
+              });
+            } else if (type == 'peer-joined' && msg['peer'] is Map<String, dynamic>) {
+              final joined = _mapCloudPeer(msg['peer'] as Map<String, dynamic>);
+              setState(() {
+                _cloudPeers.removeWhere((p) => p.id == joined.id);
+                _cloudPeers.add(joined);
+              });
+            } else if (type == 'peer-left') {
+              final leftId = msg['peerId']?.toString();
+              setState(() => _cloudPeers.removeWhere((p) => p.id == leftId));
+            } else if (type == 'state-change') {
+              final changedId = msg['peerId']?.toString();
+              setState(() {
+                for (var i = 0; i < _cloudPeers.length; i++) {
+                  if (_cloudPeers[i].id == changedId) {
+                    _cloudPeers[i] = _cloudPeers[i].copyWith(
+                      micOn: msg['micOn'] is bool ? msg['micOn'] as bool : null,
+                      camOn: msg['camOn'] is bool ? msg['camOn'] as bool : null,
+                      handRaised: msg['handRaised'] is bool ? msg['handRaised'] as bool : null,
+                    );
+                  }
+                }
+              });
+            } else if (type == 'chat' && msg['message'] is Map<String, dynamic>) {
+              final m = msg['message'] as Map<String, dynamic>;
+              final id = (m['id'] ?? '').toString();
+              final sid = (m['senderId'] ?? '').toString();
+              if (_messages.any((existing) => existing.id == id)) return;
+              setState(() {
+                _messages.add(VisioMessage(
+                  id: id,
+                  sender: (m['senderName'] ?? 'Campus').toString(),
+                  role: (m['senderRole'] ?? 'CAMPUS').toString().toUpperCase(),
+                  text: (m['text'] ?? '').toString(),
+                  time: (m['time'] ?? '').toString(),
+                  isMe: _myCloudPeerId != null && sid == _myCloudPeerId,
+                ));
+              });
+              Future.delayed(const Duration(milliseconds: 80), () {
+                if (_chatScroll.hasClients) {
+                  _chatScroll.animateTo(
+                    _chatScroll.position.maxScrollExtent,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                  );
+                }
+              });
+            }
+          } catch (_) {}
+        },
+        onDone: () {
+          if (mounted && _isCloudMode) {
+            setState(() => _cloudStatus = 'Hors ligne');
+          }
+        },
+        onError: (_) {
+          if (mounted && _isCloudMode) {
+            setState(() => _cloudStatus = 'Hors ligne');
+          }
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _cloudStatus = 'Hors ligne');
+      }
+    }
+  }
+
+  void _sendCloudStateChange() {
+    if (_isCloudMode && _cloudSocket?.readyState == WebSocket.open) {
+      _cloudSocket!.add(jsonEncode({
+        'type': 'state-change',
+        'micOn': _micOn,
+        'camOn': _camOn,
+        'handRaised': _handRaised,
+      }));
+    }
+  }
+
+  void _toggleNetworkMode() {
+    setState(() {
+      _isCloudMode = !_isCloudMode;
+      _roomSubtitle = _isCloudMode
+          ? 'Cloud WSS visio.plastitrace.site · Présence LMD active'
+          : 'Amphi 502 · Relais Campus LAN 0 ms · Présence LMD active';
+    });
+    if (_isCloudMode) {
+      _connectCloudRoom();
+    } else {
+      _disconnectCloudRoom();
+    }
+  }
+
+  Future<void> _openCloudVideoInBrowser() async {
+    final uri = Uri.parse('$kVisioCloudHttpUrl/visio?room=${Uri.encodeComponent(_roomId)}');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
+
+    if (_isCloudMode && _cloudSocket?.readyState == WebSocket.open) {
+      _cloudSocket!.add(jsonEncode({'type': 'chat', 'text': text}));
+      _messageController.clear();
+      return;
+    }
+
     final user = ref.read(currentUserProvider);
     final now = DateTime.now();
     final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
@@ -319,18 +540,19 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
     final serverState = ref.read(localVisioServerProvider);
     final lanUrl = serverState.lanUrl;
     final webUrl = serverState.webFallbackUrl;
+    final cloudUrl = serverState.cloudDirectUrl;
 
-    int selectedTab = 0;
+    int selectedTab = _isCloudMode ? 1 : 0;
 
     showDialog<void>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (dialogCtx, setDialogState) {
-            final activeUrl = selectedTab == 0 ? lanUrl : (selectedTab == 1 ? webUrl : lanUrl);
+            final activeUrl = selectedTab == 0 ? lanUrl : (selectedTab == 1 ? cloudUrl : webUrl);
             final activeTitle = selectedTab == 0
                 ? 'Accès Invité LAN (Sans Internet 0 ms)'
-                : (selectedTab == 1 ? 'Accès Web Public (Internet)' : 'Couplage App Android');
+                : (selectedTab == 1 ? 'Salle Vidéo Cloud (visio.plastitrace.site)' : 'Portail Web UniFlow');
 
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -420,7 +642,7 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    '🌐 Web Internet',
+                                    '☁️ Cloud HD',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: selectedTab == 1 ? FontWeight.w800 : FontWeight.w600,
@@ -446,7 +668,7 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    '📱 App Android',
+                                    '🌐 Portail Web',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: selectedTab == 2 ? FontWeight.w800 : FontWeight.w600,
@@ -465,8 +687,8 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
                       selectedTab == 0
                           ? 'Les participants connectés au même Wi-Fi/LAN ouvrent ce lien dans leur navigateur (Chrome, Safari, Firefox). Aucune application à installer !'
                           : (selectedTab == 1
-                              ? 'Pour les participants distants disposant d\'un accès Internet général sur le portail Web UniFlow.'
-                              : 'Scannez ce QR avec l\'application mobile UniFlow pour coupler la caméra HD sans fil.'),
+                              ? 'Rejoignez directement la salle HD sur visio.plastitrace.site.'
+                              : 'Pour ouvrir la séance dans le portail Web UniFlow avec votre navigateur.'),
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
                       textAlign: TextAlign.center,
                     ),
@@ -788,6 +1010,9 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
         isMe: false,
       ));
     });
+    if (_isCloudMode) {
+      _connectCloudRoom();
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -924,6 +1149,47 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
             ),
           ),
           const SizedBox(width: 6),
+          // Switch Mode Cloud WSS <-> Relais LAN
+          InkWell(
+            onTap: _toggleNetworkMode,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: _isCloudMode
+                    ? const Color(0xFF0D9488).withValues(alpha: 0.14)
+                    : const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _isCloudMode
+                      ? const Color(0xFF0D9488).withValues(alpha: 0.45)
+                      : const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Text(
+                _isCloudMode ? _cloudStatus : 'Mode LAN',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: _isCloudMode ? const Color(0xFF0D9488) : const Color(0xFFD97706),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          // Bouton Ouvrir Vidéo HD Cloud dans le navigateur WebRTC
+          IconButton(
+            tooltip: 'Ouvrir la salle vidéo HD (WebRTC)',
+            onPressed: _openCloudVideoInBrowser,
+            icon: const PhosphorIcon(PhosphorIconsBold.videoCamera, size: 18, color: Color(0xFF0D9488)),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9488).withValues(alpha: 0.10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+          const SizedBox(width: 4),
           // Bouton Générer/Afficher QR Meet
           IconButton(
             tooltip: 'Afficher le QR code du salon Meet',
@@ -1009,7 +1275,7 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
                 const PhosphorIcon(PhosphorIconsFill.usersThree, size: 12, color: AppColors.primaryBlue),
                 const SizedBox(width: 3),
                 Text(
-                  isDesktop ? '${_participants.length} en ligne' : '${_participants.length}',
+                  isDesktop ? '${_allParticipants.length} en ligne' : '${_allParticipants.length}',
                   style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -1127,10 +1393,10 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
                       height: 70,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        itemCount: _participants.length,
+                        itemCount: _allParticipants.length,
                         separatorBuilder: (_, __) => const SizedBox(width: 8),
                         itemBuilder: (context, index) {
-                          final p = _participants[index];
+                          final p = _allParticipants[index];
                           return Container(
                             width: 95,
                             decoration: BoxDecoration(
@@ -1370,10 +1636,10 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
   Widget _buildParticipantsView() {
     return ListView.separated(
       padding: const EdgeInsets.all(12),
-      itemCount: _participants.length,
+      itemCount: _allParticipants.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
-        final p = _participants[i];
+        final p = _allParticipants[i];
         return Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -1571,7 +1837,10 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
               label: _micOn ? 'Micro ON' : 'Micro OFF',
               color: _micOn ? AppColors.primaryBlue : const Color(0xFFEF4444),
               active: _micOn,
-              onTap: () => setState(() => _micOn = !_micOn),
+              onTap: () {
+                setState(() => _micOn = !_micOn);
+                _sendCloudStateChange();
+              },
             ),
             const SizedBox(width: 8),
             // Bouton Caméra
@@ -1580,7 +1849,10 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
               label: _camOn ? 'Caméra ON' : 'Caméra OFF',
               color: _camOn ? AppColors.primaryBlue : const Color(0xFFEF4444),
               active: _camOn,
-              onTap: () => setState(() => _camOn = !_camOn),
+              onTap: () {
+                setState(() => _camOn = !_camOn);
+                _sendCloudStateChange();
+              },
             ),
             const SizedBox(width: 8),
             // Bouton Lever la main
@@ -1589,7 +1861,10 @@ class _VisioConferenceScreenState extends ConsumerState<VisioConferenceScreen> {
               label: _handRaised ? 'Main levée' : 'Lever main',
               color: _handRaised ? const Color(0xFFF59E0B) : AppColors.textSecondary,
               active: _handRaised,
-              onTap: () => setState(() => _handRaised = !_handRaised),
+              onTap: () {
+                setState(() => _handRaised = !_handRaised);
+                _sendCloudStateChange();
+              },
             ),
             const SizedBox(width: 8),
             // Bouton Partager l'écran

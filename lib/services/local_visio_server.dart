@@ -3,6 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// URLs publiques du service UniFlow Visio Cloud (WebRTC + signalisation WSS).
+const String kVisioCloudHttpUrl = 'https://visio.plastitrace.site';
+const String kVisioCloudWsUrl = 'wss://visio.plastitrace.site/ws';
+const String kVisioWebPortalUrl = 'https://uniflow-web-test.vercel.app';
+
 /// Participant connecté au serveur local de visioconférence
 class LocalVisioPeer {
   final String id;
@@ -98,8 +103,8 @@ class LocalVisioServerState {
     this.isRunning = false,
     this.localIp,
     this.port = 8088,
-    this.roomId = 'ICT313_AMPHI502_2026',
-    this.roomTitle = 'ICT313 · Architecture des Ordinateurs & Systèmes',
+    this.roomId = 'INF204-AMPHI',
+    this.roomTitle = 'INF 204 · Architecture des Systèmes & Réseaux',
     this.peers = const [],
     this.messages = const [],
     this.lastError,
@@ -111,9 +116,19 @@ class LocalVisioServerState {
     return 'http://$ip:$port/visio?room=${Uri.encodeComponent(roomId)}';
   }
 
+  /// URL directe du service Visio Cloud (WebRTC HD temps réel)
+  String get cloudDirectUrl {
+    return '$kVisioCloudHttpUrl/visio?room=${Uri.encodeComponent(roomId)}';
+  }
+
+  /// URL WebSocket Cloud sécurisée pour signalisation et chat temps réel
+  static String buildCloudWsUrl(String roomId) {
+    return '$kVisioCloudWsUrl?room=${Uri.encodeComponent(roomId)}';
+  }
+
   /// URL Web publique (accessible par les participants à distance via Internet)
   String get webFallbackUrl {
-    return 'https://uniflow.kernelforge.codes/#/visio?room=${Uri.encodeComponent(roomId)}';
+    return '$kVisioWebPortalUrl/#/visio?room=${Uri.encodeComponent(roomId)}';
   }
 
   LocalVisioServerState copyWith({
